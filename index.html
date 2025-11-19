@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Triqui — Juego independiente (HTML/CSS/JS)</title>
+  <style>
+    :root{
+      --bg1:#eef2ff; --bg2:#ffffff; --accent:#5b21b6; --accent-2:#7c3aed; --muted:#6b7280; --success:#10b981;
+      --glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box}
+    html,body,#app{height:100%}
+    body{
+      margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+      background:linear-gradient(180deg,var(--bg1),var(--bg2));display:flex;align-items:center;justify-content:center;padding:24px;
+    }
+
+    .card{width:100%;max-width:1000px;background:linear-gradient(180deg,rgba(255,255,255,0.9),rgba(250,250,250,0.9));border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(15,23,42,0.08);display:flex;gap:20px;align-items:flex-start}
+
+    /* Left: board */
+    .left{flex:1}
+    .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .title{font-size:22px;font-weight:800;color:#111827}
+    .subtitle{font-size:13px;color:var(--muted)}
+
+    .controls{display:flex;gap:8px}
+    .btn{border:0;padding:8px 12px;border-radius:999px;background:#f3f4f6;color:#111827;font-weight:600;cursor:pointer}
+    .btn.primary{background:var(--accent);color:white}
+    .btn.ghost{background:transparent;border:1px solid #e6e6f0}
+
+    .board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px;background:linear-gradient(180deg,#fff,#fbfdff);border-radius:12px}
+    .cell{width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:800;border-radius:8px;background:linear-gradient(180deg,#ffffff,#fbfbff);cursor:pointer;box-shadow:0 4px 10px rgba(2,6,23,0.04);transition:transform .12s ease,box-shadow .12s ease}
+    .cell:hover{transform:translateY(-4px)}
+    .cell.disabled{cursor:not-allowed;opacity:0.7}
+    .cell.win{box-shadow:0 0 0 6px rgba(16,185,129,0.09)}
+
+    .status{margin-top:12px;display:flex;justify-content:space-between;align-items:center}
+    .status .text{font-weight:700}
+
+    /* Right: sidebar */
+    .aside{width:300px;padding:16px;border-radius:12px;background:linear-gradient(180deg,rgba(124,58,237,0.06),rgba(255,255,255,0.02));backdrop-filter:blur(4px)}
+    .aside h3{margin:0 0 8px 0}
+    .option{margin-bottom:10px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    .row{display:flex;gap:8px;align-items:center}
+    .chip{padding:6px 10px;border-radius:8px;border:1px solid transparent;background:white;cursor:pointer;font-weight:600}
+    .chip.active{background:var(--accent);color:white}
+    select{width:100%;padding:8px;border-radius:8px;border:1px solid #e5e7eb}
+
+    .note{font-size:12px;color:var(--muted);margin-top:8px}
+    .footer{font-size:12px;color:#9ca3af;margin-top:12px}
+
+    /* responsive */
+    @media (max-width:880px){
+      .card{flex-direction:column}
+      .aside{width:100%}
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="card">
+      <div class="left">
+        <div class="header">
+          <div>
+            <div class="title">Triqui</div>
+            <div class="subtitle">2 jugadores o contra computador — diseño claro y ordenado</div>
+          </div>
+
+          <div class="controls">
+            <button id="mode-pvp" class="btn">2 Jugadores</button>
+            <button id="mode-ai" class="btn ghost">vs Computadora</button>
+          </div>
+        </div>
+
+        <div class="board" id="board"></div>
+
+        <div class="status">
+          <div class="text" id="status">Elige modo y comienza</div>
+          <div class="actions">
+            <button id="reset" class="btn">Reiniciar</button>
+            <button id="swap" class="btn ghost">Cambiar inicio</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="aside">
+        <h3>Opciones</h3>
+
+        <div class="option">
+          <label>Modo</label>
+          <div class="row">
+            <button id="opt-pvp" class="chip active">2 Jugadores</button>
+            <button id="opt-ai" class="chip">vs AI</button>
+          </div>
+        </div>
+
+        <div class="option" id="ai-settings" style="display:none">
+          <label>Símbolo de la IA</label>
+          <div class="row">
+            <button id="ai-x" class="chip">X</button>
+            <button id="ai-o" class="chip active">O</button>
+          </div>
+
+          <label style="margin-top:8px">Dificultad</label>
+          <select id="difficulty">
+            <option value="unbeatable">Imbatible</option>
+            <option value="easy">Fácil</option>
+          </select>
+
+          <div class="note">Consejo: si quieres que la IA inicie, elige X para la IA y presiona Reiniciar.</div>
+        </div>
+
+        <div class="option">
+          <label>Instrucciones</label>
+          <div class="note">Haz clic en una casilla para colocar tu símbolo. Primero en X. Gana quien complete 3 en línea.</div>
+        </div>
+
+        <div class="footer">Desarrollado con ❤ — archivo independiente listo para usar.</div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // Juego Triqui - HTML/JS standalone
+    (function(){
+      const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      let board = Array(9).fill(null);
+      let xIsNext = true;
+      let mode = 'pvp'; // 'pvp' or 'ai'
+      let aiSymbol = 'O';
+      let difficulty = 'unbeatable';
+      const boardEl = document.getElementById('board');
+      const statusEl = document.getElementById('status');
+
+      // Elements
+      const optPvp = document.getElementById('opt-pvp');
+      const optAi = document.getElementById('opt-ai');
+      const aiSettings = document.getElementById('ai-settings');
+      const aiX = document.getElementById('ai-x');
+      const aiO = document.getElementById('ai-o');
+      const difficultyEl = document.getElementById('difficulty');
+      const resetBtn = document.getElementById('reset');
+      const swapBtn = document.getElementById('swap');
+      const modePvpBtn = document.getElementById('mode-pvp');
+      const modeAiBtn = document.getElementById('mode-ai');
+
+      function render(){
+        boardEl.innerHTML = '';
+        board.forEach((v,i)=>{
+          const cell = document.createElement('button');
+          cell.className = 'cell' + (v ? '' : '');
+          if(v) cell.classList.add('disabled');
+          cell.textContent = v||'';
+          cell.dataset.index = i;
+          cell.addEventListener('click', onCellClick);
+          boardEl.appendChild(cell);
+        });
+
+        const res = checkWinner(board);
+        if(res){
+          if(res.winner === 'draw'){
+            statusEl.textContent = 'Empate';
+          } else {
+            statusEl.textContent = 'Ganador: ' + res.winner;
+            // highlight winning cells
+            res.line.forEach(i => {
+              const c = boardEl.children[i]; if(c) c.classList.add('win');
+            });
+          }
+        } else {
+          statusEl.textContent = (xIsNext ? 'Turno de X' : 'Turno de O');
+        }
+      }
+
+      function onCellClick(e){
+        const idx = Number(e.currentTarget.dataset.index);
+        const aiTurnNow = mode === 'ai' && ((xIsNext && aiSymbol === 'X') || (!xIsNext && aiSymbol === 'O'));
+        if(aiTurnNow) return; // ignore clicks while AI thinking
+        handleMove(idx);
+      }
+
+      function handleMove(i){
+        if(board[i]) return;
+        if(checkWinner(board)) return;
+        board[i] = xIsNext ? 'X' : 'O';
+        xIsNext = !xIsNext;
+        render();
+        // if ai mode and it's now AI's turn, let AI play
+        const aiTurn = mode === 'ai' && ((xIsNext && aiSymbol === 'X') || (!xIsNext && aiSymbol === 'O'));
+        if(aiTurn){
+          setTimeout(()=>{
+            const move = pickAIMove(board.slice(), aiSymbol, humanSymbol(), difficulty);
+            if(move!==null) handleMove(move);
+          }, 350);
+        }
+      }
+
+      function resetBoard(){
+        board = Array(9).fill(null);
+        xIsNext = true;
+        render();
+      }
+
+      function swapStart(){
+        board = Array(9).fill(null);
+        xIsNext = !xIsNext;
+        render();
+      }
+
+      function humanSymbol(){ return aiSymbol === 'X' ? 'O' : 'X' }
+
+      function checkWinner(b){
+        for(const [a,b1,c] of LINES){
+          if(b[a] && b[a]===b[b1] && b[a]===b[c]) return {winner: b[a], line: [a,b1,c]};
+        }
+        if(b.every(Boolean)) return {winner:'draw'};
+        return null;
+      }
+
+      // Minimax algorithm
+      function minimax(b, player, aiPlayer, humanPlayer){
+        const res = checkWinner(b);
+        if(res){
+          if(res.winner === aiPlayer) return {score: 1};
+          if(res.winner === humanPlayer) return {score: -1};
+          if(res.winner === 'draw') return {score: 0};
+        }
+        const moves = [];
+        for(let i=0;i<9;i++){
+          if(!b[i]){
+            const nb = b.slice(); nb[i] = player;
+            const next = player === aiPlayer ? humanPlayer : aiPlayer;
+            const outcome = minimax(nb, next, aiPlayer, humanPlayer);
+            moves.push({index:i, score: outcome.score});
+          }
+        }
+        if(player === aiPlayer){
+          // maximize
+          let best = moves[0];
+          for(const m of moves) if(m.score > best.score) best = m;
+          return best;
+        } else {
+          let best = moves[0];
+          for(const m of moves) if(m.score < best.score) best = m;
+          return best;
+        }
+      }
+
+      function pickAIMove(currentBoard, aiPlayer, humanPlayer, diff){
+        const avail = currentBoard.map((v,i)=>(v?null:i)).filter(x=>x!==null);
+        if(avail.length === 0) return null;
+        if(diff === 'easy'){
+          return avail[Math.floor(Math.random()*avail.length)];
+        }
+        // Unbeatable: use minimax but prefer center/corners ties
+        // If first move: play center if available
+        if(avail.length === 9){
+          return 4; // center
+        }
+        // If center free, sometimes take it
+        if(avail.includes(4) && Math.random() < 0.2) return 4;
+        const best = minimax(currentBoard, aiPlayer, aiPlayer, humanPlayer);
+        return best.index;
+      }
+
+      // UI wiring
+      optPvp.addEventListener('click', ()=>{ setMode('pvp'); });
+      optAi.addEventListener('click', ()=>{ setMode('ai'); });
+      aiX.addEventListener('click', ()=>{ aiSymbol='X'; updateAiChips(); });
+      aiO.addEventListener('click', ()=>{ aiSymbol='O'; updateAiChips(); });
+      difficultyEl.addEventListener('change', (e)=>{ difficulty = e.target.value; });
+      resetBtn.addEventListener('click', resetBoard);
+      swapBtn.addEventListener('click', swapStart);
+      modePvpBtn.addEventListener('click', ()=> setMode('pvp'));
+      modeAiBtn.addEventListener('click', ()=> setMode('ai'));
+
+      function updateAiChips(){
+        aiX.classList.toggle('active', aiSymbol==='X');
+        aiO.classList.toggle('active', aiSymbol==='O');
+      }
+
+      function setMode(m){
+        mode = m;
+        optPvp.classList.toggle('active', m==='pvp');
+        optAi.classList.toggle('active', m==='ai');
+        aiSettings.style.display = m==='ai' ? 'block' : 'none';
+        modePvpBtn.classList.toggle('btn-primary', m==='pvp');
+        modeAiBtn.classList.toggle('btn-primary', m==='ai');
+        modePvpBtn.classList.toggle('ghost', m!=='pvp');
+        modeAiBtn.classList.toggle('ghost', m!=='ai');
+        // if AI and it's AI's turn at start, let AI play after reset
+        resetBoard();
+        const aiTurn = mode === 'ai' && ((xIsNext && aiSymbol === 'X') || (!xIsNext && aiSymbol === 'O'));
+        if(aiTurn){
+          setTimeout(()=>{
+            const move = pickAIMove(board.slice(), aiSymbol, humanSymbol(), difficulty);
+            if(move!==null) handleMove(move);
+          }, 300);
+        }
+      }
+
+      // initial render
+      updateAiChips(); render();
+
+    })();
+  </script>
+<!-- Code injected by live-server -->
+<script>
+	// <![CDATA[  <-- For SVG support
+	if ('WebSocket' in window) {
+		(function () {
+			function refreshCSS() {
+				var sheets = [].slice.call(document.getElementsByTagName("link"));
+				var head = document.getElementsByTagName("head")[0];
+				for (var i = 0; i < sheets.length; ++i) {
+					var elem = sheets[i];
+					var parent = elem.parentElement || head;
+					parent.removeChild(elem);
+					var rel = elem.rel;
+					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
+						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
+						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
+					}
+					parent.appendChild(elem);
+				}
+			}
+			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
+			var address = protocol + window.location.host + window.location.pathname + '/ws';
+			var socket = new WebSocket(address);
+			socket.onmessage = function (msg) {
+				if (msg.data == 'reload') window.location.reload();
+				else if (msg.data == 'refreshcss') refreshCSS();
+			};
+			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
+				console.log('Live reload enabled.');
+				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
+			}
+		})();
+	}
+	else {
+		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
+	}
+	// ]]>
+</script>
+</body>
+</html>
